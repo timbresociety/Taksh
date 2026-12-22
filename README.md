@@ -2,7 +2,9 @@
 
 Type a game idea, or pick one of twenty-one games, then play it with your body through a webcam. Every game is a template, so its world, characters and art style can all be changed. Games are generated on 0G Private Computer, inside a TEE. A published game is an ENSv2 name on Sepolia, and its records are the game. Scores, shared games and each day's challenge are stored on Arkiv (see [Arkiv](#arkiv)).
 
-Play it at https://taksh.vercel.app.
+Play it at https://taksh-8kq.pages.dev.
+
+Hosting: the Next.js server (pages and `/api`) runs on Cloud Run (`taksh`, us-central1, scales to zero) straight from `.next/standalone`, and Cloudflare Pages (`taksh`) serves `public/` and `.next/static`, forwarding every other request to Cloud Run through `cloudflare/_worker.js`. A push to `main` builds once and deploys both (`.github/workflows/deploy-cloudflare.yml`). Server keys are Cloud Run env vars: `gcloud run services update taksh --region us-central1 --update-env-vars KEY=value`.
 
 ## Run it
 
