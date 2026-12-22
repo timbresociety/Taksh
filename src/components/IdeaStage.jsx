@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { TEMPLATES } from "@/lib/templates";
-import MicButton from "./MicButton";
-import DailyCard from "./DailyCard";
 
 const EXAMPLES = [
   "A pixel goalkeeper saving shots in the forest",
@@ -11,10 +9,9 @@ const EXAMPLES = [
   "Flying through hoops at sunset",
 ];
 
-export default function IdeaStage({ draft, intent, busy, error, fixture, voice, onSubmit, onAccept, onChangeIdea, onPick }) {
+export default function IdeaStage({ draft, intent, busy, error, fixture, onSubmit, onAccept, onChangeIdea, onPick }) {
   const [idea, setIdea] = useState(draft.idea);
   const [answer, setAnswer] = useState("");
-  const [micError, setMicError] = useState(null);
 
   const asking = intent?.status === "clarify";
   const unsupported = intent?.status === "unsupported";
@@ -51,12 +48,11 @@ export default function IdeaStage({ draft, intent, busy, error, fixture, voice, 
                   }
                 }}
               />
-              {voice && <MicButton disabled={Boolean(busy)} onText={setIdea} onError={setMicError} />}
               <button className="button button--go" type="submit" disabled={Boolean(busy) || !idea.trim()}>
                 {busy ?? "Make my game"}
               </button>
             </div>
-            {(error || micError) && <p className="error" role="alert">{error || micError}</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="examples">
               {EXAMPLES.map((example) => (
                 <button key={example} type="button" className="chip" onClick={() => setIdea(example)}>
@@ -64,10 +60,8 @@ export default function IdeaStage({ draft, intent, busy, error, fixture, voice, 
                 </button>
               ))}
             </div>
-            {fixture && <p className="fixture-hint">Fixture mode reads words such as upper body, legs, seated, no jumping, box, fly, run, Mumbai and neon.</p>}
+            {fixture && <p className="fixture-hint">Fixture mode matches keywords such as run, box, fly, pose, Mumbai, Diwali, neon and pixel.</p>}
           </form>
-
-          <DailyCard />
 
           <section className="shelf" aria-labelledby="shelf-title">
             <h2 id="shelf-title">Or start from a game</h2>
@@ -87,12 +81,6 @@ export default function IdeaStage({ draft, intent, busy, error, fixture, voice, 
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section className="explore-link" aria-labelledby="explore-title">
-            <h2 id="explore-title">Explore others&apos; games</h2>
-            <p>Games other players made and shared.</p>
-            <a className="button" href="/games">See shared games</a>
           </section>
         </>
       )}

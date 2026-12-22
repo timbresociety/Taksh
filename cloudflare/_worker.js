@@ -10,7 +10,7 @@ export default {
     const headers = new Headers(request.headers);
     headers.set("x-forwarded-host", url.host);
     headers.set("x-forwarded-proto", url.protocol.replace(":", ""));
-    // The Arkiv write throttle keys on the first x-forwarded-for entry, so it must be the visitor.
+    // The first x-forwarded-for entry is the visitor, not Cloudflare.
     const visitor = request.headers.get("cf-connecting-ip");
     if (visitor) headers.set("x-forwarded-for", visitor);
     const hasBody = request.method !== "GET" && request.method !== "HEAD";

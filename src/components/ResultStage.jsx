@@ -1,23 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import RivalEpisode from "./RivalEpisode";
-import ArkivBoard from "./ArkivBoard";
-import PublishGame from "./PublishGame";
-import CreditReceipt from "./CreditReceipt";
 
 const SUGGESTIONS = ["Give me more time", "Make it harder", "Switch it to neon"];
 
 const HEADLINES = { win: "You did it", lose: "Not this time", complete: "Round over" };
-export const LEVEL_BUSY = "Designing your next level…";
 
-export function formatValue(value, unit) {
+function formatValue(value, unit) {
   if (typeof value === "string") return value;
   if (unit === "ms") return `${(value / 1000).toFixed(1)} s`;
   return `${Number(value.toFixed(2))}${unit ? ` ${unit}` : ""}`;
 }
 
-export default function ResultStage({ game, result, revision, busy, error, mode, paidByYou, levelBy, onRevise, onPlay, onNextLevel, onNew }) {
+export default function ResultStage({ game, result, revision, busy, error, mode, onRevise, onPlay, onNew }) {
   const [request, setRequest] = useState("");
   const { spec } = game;
 
@@ -34,8 +29,6 @@ export default function ResultStage({ game, result, revision, busy, error, mode,
             </div>
           ))}
         </dl>
-        <CreditReceipt traces={game.traces} decisions={result.episode?.decisions} paidByYou={paidByYou} />
-        {result.episode && <RivalEpisode episode={result.episode} />}
       </section>
 
       <section className="result__revise">
@@ -91,26 +84,18 @@ export default function ResultStage({ game, result, revision, busy, error, mode,
         )}
 
         <div className="answers">
-          {levelBy && (
-            <button type="button" className="button button--go" data-testid="next-level" disabled={Boolean(busy)} onClick={onNextLevel}>
-              {busy === LEVEL_BUSY ? busy : `Next level, designed by ${levelBy}`}
-            </button>
-          )}
-          <button type="button" className={levelBy ? "button" : "button button--go"} onClick={() => onPlay(mode)}>
+          <button type="button" className="button button--go" onClick={() => onPlay(mode)}>
             {revision ? "Play the new version" : "Play again"}
           </button>
           <button type="button" className="text-button" onClick={onNew}>
             Back to all games
           </button>
         </div>
-        <PublishGame key={JSON.stringify(spec)} spec={spec} />
         <details className="spec-json">
           <summary>GameSpec</summary>
           <pre>{JSON.stringify(spec, null, 2)}</pre>
         </details>
       </section>
-
-      <ArkivBoard spec={spec} result={result} mode={mode} source={game.source} cover={game.cover} daily={game.daily} />
     </main>
   );
 }
