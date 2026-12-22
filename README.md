@@ -4,7 +4,7 @@ Type a game idea, or pick one of twenty-one games, then play it with your body t
 
 Play it at https://taksh-8kq.pages.dev.
 
-Hosting: the Next.js server (pages and `/api`) runs on Cloud Run (`taksh`, us-central1, scales to zero) straight from `.next/standalone`, and Cloudflare Pages (`taksh`) serves `public/` and `.next/static`, forwarding every other request to Cloud Run through `cloudflare/_worker.js`. A push to `main` builds once and deploys both (`.github/workflows/deploy-cloudflare.yml`). Server keys are Cloud Run env vars: `gcloud run services update taksh --region us-central1 --update-env-vars KEY=value`.
+Hosting: the Next.js server (pages and `/api`) runs on Cloud Run (`taksh`, us-central1, scales to zero) straight from `.next/standalone`, and Cloudflare Pages (`taksh`) serves `public/` and `.next/static`, forwarding every other request to Cloud Run through `cloudflare/_worker.js`. A push to `main` is picked up by the deploy poller on the build machine (`~/cf-deploy/sites/taksh.sh`), which builds once and deploys both. Server keys are Cloud Run env vars: `gcloud run services update taksh --region us-central1 --update-env-vars KEY=value`.
 
 ## Run it
 
