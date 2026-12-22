@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { BODIES, CLOTH_COLOURS, HAIR, HAIR_COLOURS, SKIN_TONES, STYLES, WORLDS } from "@/lib/spec/contract";
 import { createStage } from "@/lib/stage/stage";
 import { templateInfo } from "@/lib/templates";
-import LevelCard from "./LevelCard";
 
 const HAIR_LABELS = { "simple-parted": "Parted", long: "Long", buns: "Buns", buzzed: "Buzzed", "buzzed-female": "Cropped", none: "None" };
 
@@ -13,8 +12,6 @@ export function Controls({ spec }) {
   // Mirror Match and the circuit show their move on screen, so ten or more rows would only get in the
   // way. Last Line's nine zones each need their own move, so nine still fit.
   const shown = template.actions.length > 9 ? template.actions.slice(0, 3) : template.actions;
-  // A game played with hand cursors says what the hands do, since its swipes only stand in for a key.
-  const body = (action) => template.handCursors?.controls?.[action.id] ?? [...new Set(template.bindings.filter((binding) => binding.action === action.id).map((binding) => binding.exercise))].join(" or ");
   return (
     <table className="controls" data-testid="controls">
       <thead>
@@ -27,7 +24,7 @@ export function Controls({ spec }) {
       <tbody>
         {shown.map((action) => (
           <tr key={action.id}>
-            <td>{body(action)}</td>
+            <td>{[...new Set(template.bindings.filter((binding) => binding.action === action.id).map((binding) => binding.exercise))].join(" or ")}</td>
             <td>{action.label}</td>
             <td>
               <kbd>{action.keyLabel}</kbd>
@@ -39,23 +36,9 @@ export function Controls({ spec }) {
   );
 }
 
-// 640x360, the gallery card's shape, cut from the middle of the preview.
-function snapshot(canvas) {
-  const out = document.createElement("canvas");
-  out.width = 640;
-  out.height = 360;
-  const scale = Math.min(canvas.width / 640, canvas.height / 360);
-  const [w, h] = [640 * scale, 360 * scale];
-  out.getContext("2d").drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, 640, 360);
-  return out.toDataURL("image/webp", 0.8);
-}
-
-// onCover gets a snapshot once the scene has run a second. It's the cover a published game gets.
-function LivePreview({ spec, onCover }) {
+function LivePreview({ spec }) {
   const host = useRef(null);
   const [ready, setReady] = useState(false);
-  const cover = useRef(onCover);
-  cover.current = onCover;
 
   useEffect(() => {
     let alive = true;
@@ -69,13 +52,9 @@ function LivePreview({ spec, onCover }) {
       stage = made;
       setReady(true);
       let last = performance.now();
-      let frames = 0;
       const frame = (now) => {
         stage.frame(null, Math.min(50, now - last));
         last = now;
-        // Read in the same task as the render, before WebGL clears the buffer.
-        const canvas = host.current?.querySelector("canvas");
-        if (++frames === 60 && cover.current && canvas) cover.current(snapshot(canvas));
         raf = requestAnimationFrame(frame);
       };
       raf = requestAnimationFrame(frame);
@@ -125,7 +104,7 @@ function Swatches({ legend, colours, value, onChange }) {
   );
 }
 
-export default function BriefStage({ game, onChangeSkin, onPlay, onBack, onCover }) {
+export default function BriefStage({ game, onChangeSkin, onPlay, onBack }) {
   const { spec } = game;
   const template = templateInfo(spec.template);
   const [who, setWho] = useState("hero");
@@ -137,13 +116,12 @@ export default function BriefStage({ game, onChangeSkin, onPlay, onBack, onCover
   return (
     <main className="look">
       <section className="look__stage">
-        <LivePreview key={JSON.stringify(skin) + who} spec={who === "rival" ? { ...spec, skin: { ...skin, hero: skin.rival } } : spec} onCover={who === "hero" ? onCover : undefined} />
+        <LivePreview key={JSON.stringify(skin) + who} spec={who === "rival" ? { ...spec, skin: { ...skin, hero: skin.rival } } : spec} />
       </section>
 
       <section className="look__panel">
         <h1 data-testid="game-title">{spec.title}</h1>
         <p className="brief__objective">{spec.objective}</p>
-        {game.level && <LevelCard level={game.level} />}
         <div className="answers">
           <button type="button" className="button button--go" onClick={() => onPlay("camera")}>
             Play with camera

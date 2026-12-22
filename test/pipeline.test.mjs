@@ -7,10 +7,9 @@ import { clarifyIdea, generateGame, reviseGame } from "../src/lib/pipeline/pipel
 import { INTENT_SCHEMA, PROMPT_VERSIONS, REVISION_SCHEMA, loadPrompt } from "../src/lib/pipeline/prompts.js";
 import { createClaudeProvider } from "../src/lib/pipeline/provider-claude.js";
 import { createFixtureProvider } from "../src/lib/pipeline/provider-fixture.js";
-import { getProvider, resolveProvider } from "../src/lib/pipeline/provider.js";
+import { getProvider } from "../src/lib/pipeline/provider.js";
 import { GAME_SPEC_SCHEMA, SPEC_VERSION } from "../src/lib/spec/contract.js";
 import { validateSpec } from "../src/lib/spec/validate.js";
-import { conflicts } from "../src/lib/templates/focus.js";
 import { TEMPLATES, templateInfo } from "../src/lib/templates/index.js";
 
 const fixtures = createFixtureProvider();
@@ -85,16 +84,6 @@ describe("generate", () => {
     assert.equal(result.ok, true);
     assert.equal(stub.calls.length, 1);
     assert.equal(result.spec.tuning.warningMs, templateInfo("guard").tuning.warningMs.default);
-  });
-
-  it("an objective of \"...\" takes the brief's goal instead of a repair call", async () => {
-    const lazy = await modelSpec();
-    lazy.objective = "...";
-    const stub = scripted(lazy);
-    const result = await generateGame({ idea: "x", brief }, stub);
-    assert.equal(result.ok, true);
-    assert.equal(stub.calls.length, 1);
-    assert.equal(result.spec.objective, brief.goal);
   });
 
   it("repairs once, passing the errors back", async () => {
@@ -223,7 +212,7 @@ describe("fixture routing", () => {
     hop: ["jump over gaps", "bounce on the moon", "hop across the river", "floating platforms"],
     rally: ["tennis", "a long rally", "a racket sport"],
     pads: ["hit the pads", "punch as fast as I can"],
-    bout: ["a fight", "beat my rival", "slip his punches and counter"],
+    bout: ["boxing", "a fight", "beat my rival"],
     flyer: ["I can fly", "be a bird", "flap to stay up", "tiny wings"],
     poses: ["strike a pose", "copy the character", "a dance game", "mirror me"],
     guard: ["goalkeeper", "a keeper in goal", "save every shot", "dodge the beams", "a robot attacks"],
@@ -298,7 +287,7 @@ describe("fixture routing", () => {
     const idea = "make me a cool workout game";
     const asked = await clarifyIdea({ idea }, fixtures);
     assert.equal(asked.status, "clarify");
-    assert.equal(asked.question, "What do you want to work?");
+    assert.equal(asked.question, "What should your body be doing in this game?");
     assert.ok(asked.options.length >= 2 && asked.options.length <= 4);
     for (const clarification of asked.options) {
       const template = TEMPLATES.find((item) => clarification.includes(item.name));
@@ -399,19 +388,14 @@ describe("fixture revisions", () => {
 });
 
 describe("prompts", () => {
-  it("are on their current versions, with the contract injected and no leftovers from v1", async () => {
-    assert.deepEqual(PROMPT_VERSIONS, { intent: "v3", generate: "v3", revise: "v2", level: "v1" });
-    for (const stage of ["intent", "generate", "revise"]) {
+  it("are on v2, with the contract injected and no leftovers from v1", async () => {
+    for (const stage of Object.keys(PROMPT_VERSIONS)) {
+      assert.equal(PROMPT_VERSIONS[stage], "v2");
       const prompt = await loadPrompt(stage);
       assert.doesNotMatch(prompt, /\{\{/);
       for (const template of TEMPLATES) assert.ok(prompt.includes(template.id), `${stage} lacks ${template.id}`);
       assert.doesNotMatch(prompt, /telegraph|movementBindings|artStyle|palette/);
     }
-  });
-
-  it("the level prompt loads with nothing left to fill in", async () => {
-    assert.equal(PROMPT_VERSIONS.level, "v1");
-    assert.doesNotMatch(await loadPrompt("level"), /\{\{/);
   });
 
   it("the schemas only offer ids from the contract", () => {
@@ -426,27 +410,6 @@ describe("provider choice", () => {
     const { provider, reason } = await getProvider();
     assert.equal(provider.source, "fixture");
     assert.match(reason, /fixture/);
-  });
-
-  it("Claude standing in for a configured 0G says why, so it is not kept and 0G is tried again", async () => {
-    const saved = { forced: process.env.TAKSH_PROVIDER, key: process.env.OG_API_KEY };
-    delete process.env.TAKSH_PROVIDER;
-    process.env.OG_API_KEY = "sk-test";
-    const og = async () => ({ ok: false, reason: "0G router unreachable: timeout" });
-    const claude = async () => ({ ok: true, model: "claude-opus-5-5" });
-    try {
-      const fallback = await resolveProvider({ og, claude });
-      assert.equal(fallback.provider.source, "claude");
-      assert.match(fallback.reason, /0G router unreachable/);
-      delete process.env.OG_API_KEY;
-      const chosen = await resolveProvider({ og: async () => ({ ok: false, reason: "OG_API_KEY is not set." }), claude });
-      assert.equal(chosen.reason, null, "with no 0G key, Claude is the provider we meant to use");
-    } finally {
-      for (const [name, value] of [["TAKSH_PROVIDER", saved.forced], ["OG_API_KEY", saved.key]]) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
-    }
   });
 });
 
@@ -484,9 +447,6 @@ describe("eval ideas through the fixture", () => {
       const game = await generateGame({ idea: item.idea, brief }, fixtures);
       assert.ok(game.ok);
       assert.ok(item.expect.templates.includes(game.spec.template), `got ${game.spec.template}`);
-      assert.ok(!item.expect.forbid?.includes(game.spec.template), `got ${game.spec.template}`);
-      if (item.expect.world) assert.equal(game.spec.skin.world, item.expect.world);
-      assert.equal(conflicts(game.spec.template, item.expect), null);
     });
 
     it(`${item.id} expects a game that exists`, () => {

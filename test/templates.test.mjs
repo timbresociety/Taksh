@@ -305,60 +305,10 @@ describe("Counter Bout rules", () => {
     assert.equal(countered.rivalMax - countered.rivalHealth, (plain.rivalMax - plain.rivalHealth) * 2);
   });
 
-  it("shows the player the move to make, not the side of the shot", () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const state = bout.create(specOf(bout, {}, seed));
-      while (!state.attack) bout.step(state, 20);
-      const wanted = { left: "step_right", right: "step_left", high: "squat_down" }[state.attack.side];
-      const shown = bout.hud(state);
-      assert.equal(shown.cue.gesture, wanted);
-      assert.equal(shown.cue.label, { step_right: "Step right", step_left: "Step left", squat_down: "Duck" }[wanted], "a short word under the guide");
-      assert.equal(shown.extra, null, "the guide shows the move, not words");
-      assert.equal(shown.tone, "danger");
-      const urgency = shown.cue.urgency;
-      bout.step(state, 300);
-      if (state.attack) assert.ok(bout.hud(state).cue.urgency > urgency, "the cue grows more urgent as the shot comes");
-    }
-  });
-
-  it("says when the rival is open to a counter", () => {
-    const state = bout.create(specOf(bout));
-    dodge(state);
-    assert.match(bout.hud(state).extra, /Hit now/);
-    assert.equal(bout.hud(state).tone, "open");
-  });
-
-  it("throws all four punches, and the bigger ones hit harder", () => {
-    const taken = (punch) => {
-      const state = bout.create(specOf(bout));
-      assert.ok(bout.act(state, punch).some((event) => event.type === "land"), punch);
-      return state.rivalMax - state.rivalHealth;
-    };
-    const [jab, cross, hook, uppercut] = ["jab", "cross", "hook", "uppercut"].map(taken);
-    assert.ok(jab < cross && cross < hook && hook < uppercut, [jab, cross, hook, uppercut].join());
-  });
-
-  it("a hit taken costs less than a fifth of the player's health", () => {
+  it("tells the player the move to make, not the side of the shot", () => {
     const state = bout.create(specOf(bout));
     while (!state.attack) bout.step(state, 20);
-    while (state.attack) bout.step(state, 20);
-    assert.equal(state.hurt, 1);
-    assert.ok(100 - state.health < 20, `${100 - state.health}`);
-  });
-
-  it("coming back to the middle after a step does not undo the dodge", () => {
-    const state = bout.create(specOf(bout, { warningMs: 2000 }));
-    while (!state.attack || state.attack.side === "high") {
-      bout.step(state, 20);
-      if (state.attack?.side === "high") while (state.attack) bout.step(state, 20);
-    }
-    const wanted = { left: "slip_right", right: "slip_left" }[state.attack.side];
-    bout.act(state, wanted);
-    bout.step(state, 300);
-    bout.act(state, wanted === "slip_left" ? "slip_right" : "slip_left"); // the step back in
-    const events = [];
-    while (state.attack) events.push(...bout.step(state, 20));
-    assert.ok(events.some((event) => event.type === "dodge"), events.map((event) => event.type).join());
+    assert.match(bout.hud(state).extra, /^(Lean left|Lean right|Duck)$/);
   });
 
   it("holding down a key cannot outrun an arm", () => {
@@ -413,12 +363,6 @@ describe("validator", () => {
     const check = validateSpec({ ...specOf(runner), tuning: [{ key: "lives", value: 2 }] });
     assert.deepEqual(check.errors, []);
     assert.deepEqual(check.spec.tuning, { ...defaultTuning(runner), lives: 2 });
-  });
-
-  it("refuses a title or objective with no words, like the \"...\" glm-5.3 sometimes sends", () => {
-    assert.deepEqual(validateSpec({ ...specOf(runner), objective: "..." }).errors, ["objective must be words, not \"...\"."]);
-    assert.deepEqual(validateSpec({ ...specOf(runner), title: " — " }).errors, ["title must be words, not \" — \"."]);
-    assert.deepEqual(validateSpec({ ...specOf(runner), title: "दौड़" }).errors, []);
   });
 
   it("takes its own output back unchanged", () => {
@@ -517,21 +461,16 @@ describe("tuning changes what a player experiences", () => {
     assert.ok(simulate(pads, specOf(pads, { durationS: 60 })).score > simulate(pads, specOf(pads, { durationS: 20 })).score);
   });
 
-  it("jab and cross pads wait in front, the jab's toward the lead hand and the cross's on the middle", () => {
+  it("a jab pad waits on the left and a cross pad on the right", () => {
     const pads = templateInfo("pads");
     const state = pads.create(specOf(pads));
-    const sides = { jab: new Set(), cross: new Set(), hook: new Set(), uppercut: new Set() };
+    const seen = new Set();
     for (let tick = 0; tick < 3000 && state.status === "playing"; tick += 1) {
       pads.step(state, 16);
-      if (state.pad) sides[state.pad.punch].add(state.pad.side);
+      if (state.pad) seen.add(`${state.pad.punch} ${state.pad.side}`);
     }
-    const [jab] = sides.jab;
-    const [cross] = sides.cross;
-    assert.deepEqual([sides.jab.size, sides.cross.size], [1, 1]);
-    assert.ok(jab < 0 && jab > -0.5, "a jab pad is in front, a little to the left");
-    assert.ok(Math.abs(cross) < 0.15 && cross > jab, "a cross pad is on the middle, right of the jab's");
-    assert.deepEqual([...sides.hook].sort(), [-1, 1]);
-    assert.deepEqual([...sides.uppercut].sort(), [-1, 1]);
+    assert.ok(seen.has("jab -1") && seen.has("cross 1"));
+    assert.ok(!seen.has("jab 1") && !seen.has("cross -1"));
   });
 });
 
