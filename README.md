@@ -11,18 +11,19 @@ Hosting: the Next.js server (pages and `/api`) runs on Cloud Run (`taksh`, us-ce
 ```bash
 npm install
 npm run setup          # copies the MediaPipe runtime and fetches the pose models into public/
-cp .env.example .env.local   # add ANTHROPIC_API_KEY for real generation
+cp .env.example .env.local   # add MODEL_URL and MODEL_KEY to use the small model
 npm run build && npm start   # or: npm run dev
 ```
 
 Open http://localhost:3000. The input lab is at `/debug`, and the hand cursor test at `/debug/cursor`. `/debug/rig` shows the characters, and `/debug/stage?template=hop&world=moon&style=toon` plays any combination with its bot, and `&tune=waves:1,boss:1` sets tuning, so a boss can be looked at straight away.
 
-Without a key the app runs on fixtures and says so on screen. Fixtures match keywords against the game templates, so they exercise the runtime and UI but show nothing about how well a model reads an idea.
+Without a model the app matches keywords in the idea and says so on screen.
 
 | Command | What it does |
 | --- | --- |
 | `npm test` | Unit tests, plus regression tests on real-footage landmarks |
 | `npm run models` | Lists the Claude models this project's credentials can reach |
+| `npm run eval:small` | Scores the small model on plain-words ideas; `-- --keywords` scores the keyword reader |
 | `npm run eval` | Runs the prompt set through the pipeline and saves results to `evals/results/` |
 | `npm run eval -- --model <id>` | Runs the same set on a second model |
 | `npm run e2e` | Plays every game with real key presses in headless Chrome, across every world and style, and measures the picture. Needs a server on port 3100: `npx next start -p 3100` |
@@ -83,16 +84,28 @@ A spec is `template + skin + tuning`. The skin picks one of nine worlds (downtow
 
 The camera only works on `http://localhost` or an HTTPS address. The `Network` address Next.js prints is plain HTTP, so browsers block the camera there. Another device needs an HTTPS address.
 
-## Model and prompts
+## The small model
 
-**Not chosen yet.** No credentials were configured, so no prompt has been sent to a real model.
+A player types an idea, or asks for a change on the look screen or after a round, and **Llama 3.1 8B on Cloudflare Workers AI** sets the game up from what Taksh already has. It never writes a spec. It answers short questions by picking names off a list, and code does the rest:
 
-- Provisional default: `claude-opus-5-5`, set in `src/lib/pipeline/provider-claude.js`. Override it with `TAKSH_MODEL`.
-- Effort: `low` for intent, `medium` for generate and revise.
-- Prompts: `prompts/intent.v2.md`, `prompts/generate.v2.md`, `prompts/revise.v2.md`. Versions are set in `src/lib/pipeline/prompts.js`. The list of templates, worlds, styles and tuning ranges is injected from `src/lib/spec/contract.js`.
-- Requests use server-side refusal fallback (`fallbacks: "default"`). Remove it from `provider-claude.js` if you don't want it.
+1. **Which game?** One of the twenty-one, or one of the things a webcam can't follow (push-ups, two players), or "unclear", which asks the player one question.
+2. **What does it look like?** A list of picks such as `world:moon` or `hero:fisherman`, empty when the idea says nothing about looks. Anything asked for that Taksh doesn't have is named, and the player is told.
+3. **Code** reads the numbers ("30 seconds", "one life"), turns "harder" into settings inside each game's ranges, drops picks the player never mentioned, checks the spec, and writes the sentence about what changed by comparing the two games.
 
-To settle this, add a key and run `npm run eval`. It checks each case for idea preservation, validity, playability and speed, against a budget of 8s for intent and 30s for generate or revise. If Opus misses the time budget, that is the reason to compare a second model with `npm run eval -- --model claude-haiku-5-5`.
+The lists are in `src/lib/pipeline/menu.js` and the prompts are `prompts/game.v1.md`, `look.v1.md` and `change.v1.md`. A new game needs a line in `GAME_LINES`; a test fails without it.
+
+- **Cost:** nothing. The free plan gives 10,000 neurons a day; a new game takes about 12 and a change about 7, so roughly 800 games a day. It can't run up a bill: when the allowance is gone, Workers AI refuses until midnight UTC.
+- **When it can't answer** (allowance used up, slow, or down), games come from keywords in `provider-fixture.js`, and the look screen says so. One visitor gets 30 requests in ten minutes before the same thing happens (`src/app/api/_shared.js`).
+- **Where it runs:** the server on Cloud Run calls `/api/model` on the site's own Cloudflare worker, which holds the AI binding (`wrangler.jsonc`). Both hold the same secret, `MODEL_KEY`. The server also needs `MODEL_URL=https://taksh.psyblr.com/api/model`.
+
+| `npm run eval:small`, 2026-12-23 | Small model | Keywords |
+| --- | --- | --- |
+| Ideas and changes used while writing the prompts | 57 of 68 | 14 of 68 |
+| New ideas and changes, not used for tuning (`--cases evals/plain-words-unseen.json`) | 35 of 40 | 15 of 40 |
+
+A call takes about 0.4 seconds. The scores are each set's first full run on these prompts; small fixes in code followed. On an earlier, longer form, Llama passed 51 of 68, Mistral Small 24B 30 (its answers often ran past the length limit, at ten times the cost) and Granite 4 Micro 3B 28 (it invented looks nobody asked for). Gemma 4 reasons before it answers, and its run was not finished. Llama 3.1 8B is not in Cloudflare's model catalogue any more, though it still runs, so if the logs show code 5028 pick another `SMALL_MODEL` and run the eval.
+
+Setting `ANTHROPIC_API_KEY` without `MODEL_URL` uses Claude through the older `*.v2.md` prompts instead. That path has never been run with a real key.
 
 ## What was tested
 
@@ -141,4 +154,5 @@ Also confirmed on the production build:
 - GPT and Google Flow image generation are not wired in. Art comes from the CC0 kits, and only 11 of the 82 CC0 Quaternius packs are in. See `assets/README.md`.
 - The game rendering moved from Canvas 2D to three.js, because a human rig needs WebGL. The first load of a game fetches 12 to 15 MB of models.
 - Pose inference runs on the main thread.
-- The API routes have no rate limit, so add one before any public deployment.
+- The request limit is kept in one server's memory, so it resets when Cloud Run scales to zero.
+- The small model can still pick the wrong game. The player can always change it or choose from the shelf.

@@ -11,10 +11,11 @@ const tag = (name, value) => `<${name}>\n${value}\n</${name}>`;
 // A saved spec keeps tuning as an object, but a model reads and writes the { key, value } list.
 const forModel = (spec) => ({ ...spec, tuning: Object.entries(spec.tuning).map(([key, value]) => ({ key, value })) });
 
-function meta(provider, startedAt, attempts) {
+// A provider that fell back to another one for this reply says so in the reply itself.
+function meta(provider, startedAt, attempts, reply) {
   return {
-    source: provider.source,
-    model: provider.model,
+    source: reply?.source ?? provider.source,
+    model: reply?.model ?? provider.model,
     ms: Date.now() - startedAt,
     attempts,
     promptVersions: PROMPT_VERSIONS,
@@ -27,19 +28,20 @@ export async function clarifyIdea({ idea, clarification }, provider) {
   const parts = [tag("idea", idea)];
   if (clarification) parts.push(tag("clarification_answer", clarification));
 
-  const { data } = await provider.complete({
+  const reply = await provider.complete({
     stage: "intent",
     system,
     user: parts.join("\n\n"),
     schema: INTENT_SCHEMA,
     input: { idea, clarification },
   });
+  const { data } = reply;
 
   // One question at most, whatever the model decides.
   const status = data.status === "clarify" && clarification ? "ready" : data.status;
   // The closest game has to be one we can really build, whatever the model named.
   const template = templateInfo(data.brief?.template) ?? TEMPLATES[0];
-  const result = { status, brief: { ...data.brief, template: template.id }, ...meta(provider, startedAt, 1) };
+  const result = { status, brief: { ...data.brief, template: template.id }, ...meta(provider, startedAt, 1, reply) };
   if (status === "clarify") {
     result.question = data.question;
     result.options = data.options.slice(0, 4);
@@ -61,6 +63,7 @@ export async function generateGame({ idea, clarification, brief }, provider) {
 
   const first = await provider.complete({ stage: "generate", system, user: request, schema: GAME_SPEC_SCHEMA, input });
   let attempts = 1;
+  let reply = first;
   let check = validateSpec(first.data);
   const firstErrors = check.errors;
 
@@ -73,10 +76,11 @@ export async function generateGame({ idea, clarification, brief }, provider) {
       schema: GAME_SPEC_SCHEMA,
       input: { ...input, repair: true },
     });
+    reply = repaired;
     check = validateSpec(repaired.data);
   }
 
-  return { ok: check.ok, spec: check.spec, errors: check.errors, firstErrors, ...meta(provider, startedAt, attempts) };
+  return { ok: check.ok, spec: check.spec, errors: check.errors, firstErrors, ...meta(provider, startedAt, attempts, reply) };
 }
 
 export async function reviseGame({ spec, request }, provider) {
@@ -95,6 +99,10 @@ export async function reviseGame({ spec, request }, provider) {
   const first = await provider.complete({ stage: "revise", system, user: message, schema: REVISION_SCHEMA, input });
   let attempts = 1;
   let data = first.data;
+  if (data.changeKind === "none") {
+    return { ok: false, spec: null, errors: ["Nothing changed."], message: nothingChanged(data.missing), missing: data.missing, ...meta(provider, startedAt, attempts, first) };
+  }
+  let reply = first;
   let outcome = review(data);
 
   if (outcome.errors.length) {
@@ -106,6 +114,7 @@ export async function reviseGame({ spec, request }, provider) {
       schema: REVISION_SCHEMA,
       input: { ...input, repair: true },
     });
+    reply = repaired;
     data = repaired.data;
     outcome = review(data);
   }
@@ -115,12 +124,20 @@ export async function reviseGame({ spec, request }, provider) {
     ok,
     spec: ok ? outcome.check.spec : null,
     errors: outcome.errors,
+    message: ok ? undefined : same(outcome.comparison) ? nothingChanged(data.missing) : `That change didn't take: ${outcome.errors[0]}`,
     changeKind: data.changeKind,
     changeSummary: data.changeSummary,
     comparison: outcome.comparison,
-    ...meta(provider, startedAt, attempts),
+    missing: data.missing ?? [],
+    ...meta(provider, startedAt, attempts, reply),
   };
 }
+
+const same = (comparison) => Boolean(comparison) && !comparison.rulesChanged && !comparison.lookChanged;
+const orList = (items) => (items.length > 1 ? `${items.slice(0, -1).join(", ")} or ${items.at(-1)}` : items[0]);
+const nothingChanged = (missing) => (missing?.length
+  ? `Taksh doesn't have ${orList(missing)} yet. Try another world, art style, character or difficulty.`
+  : "Nothing changed. Your game may already be like that, or try saying it another way.");
 
 // What a revision says it changed has to be what compareSpecs measured.
 function claimErrors(changeKind, { rulesChanged, lookChanged }) {

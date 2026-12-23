@@ -682,6 +682,21 @@ kbd {
   justify-content: flex-start;
 }
 
+.change-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.look .change-box h2 {
+  font-size: 1.1rem;
+}
+
+.missing-note {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 .revision {
   display: flex;
   flex-direction: column;

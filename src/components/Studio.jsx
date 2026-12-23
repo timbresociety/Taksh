@@ -54,7 +54,7 @@ export default function Studio() {
   async function generate(idea, clarification, brief) {
     const generated = await post("/api/generate", { idea, clarification, brief });
     if (!generated.ok) throw new Error(`The generated game failed validation after a repair: ${generated.errors[0]}`);
-    setGame(generated);
+    setGame({ ...generated, missing: brief.order?.missing, fromKeywords: status?.source === "small" && generated.source === "fixture" });
     setRevision(null);
     setStage("brief");
   }
@@ -81,6 +81,7 @@ export default function Studio() {
   const pickGame = (id) => {
     setGame({ spec: starterSpec(id), source: "template" });
     setRevision(null);
+    setError(null);
     setStage("brief");
   };
 
@@ -109,9 +110,9 @@ export default function Studio() {
   const reviseGame = (request) =>
     attempt("Changing your game", async () => {
       const revised = await post("/api/revise", { spec: game.spec, request });
-      if (!revised.ok) throw new Error(`That change didn't take: ${revised.errors[0]}`);
+      if (!revised.ok) throw new Error(revised.message);
       setRevision({ ...revised, request });
-      setGame((current) => ({ ...current, spec: revised.spec, source: revised.source, model: revised.model }));
+      setGame((current) => ({ ...current, spec: revised.spec, source: revised.source, model: revised.model, missing: null }));
     });
 
   const restart = () => {
@@ -132,7 +133,7 @@ export default function Studio() {
       {stage === "idea" && (
         <IdeaStage draft={draft} intent={intent} busy={busy} error={error} fixture={fixture} onSubmit={submitIdea} onAccept={acceptClosest} onChangeIdea={reviseIdea} onPick={pickGame} />
       )}
-      {stage === "brief" && <BriefStage game={game} onChangeSkin={changeSkin} onPlay={startPlay} onBack={restart} />}
+      {stage === "brief" && <BriefStage game={game} revision={revision} busy={busy} error={error} onRevise={reviseGame} onChangeSkin={changeSkin} onPlay={startPlay} onBack={restart} />}
       {stage === "calibrate" && (
         <CalibrateStage
           feed={feed}
@@ -197,13 +198,13 @@ function SourceNote({ status }) {
   if (status.source === "fixture") {
     return (
       <p className="source-note source-note--fixture" data-testid="source-note">
-        Fixture mode. No model is connected, so games come from canned examples, not from your words.
+        No AI model is connected, so games are picked from keywords in your idea.
       </p>
     );
   }
   return (
     <p className="source-note" data-testid="source-note">
-      Generating with {status.model}
+      {status.source === "small" ? "A small AI model sets up your game" : `Generating with ${status.model}`}
     </p>
   );
 }

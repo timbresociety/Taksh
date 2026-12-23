@@ -1,0 +1,47 @@
+{
+  "ideas": [
+    { "idea": "sprint through a market while guards chase me", "games": ["lane_runner"] },
+    { "idea": "leapfrog across floating icebergs", "games": ["hop"], "missing": "ice" },
+    { "idea": "squash court workout", "games": ["rally"] },
+    { "idea": "smash a heavy bag as quick as possible", "games": ["pads"] },
+    { "idea": "street fight with a tough guy in purple", "games": ["bout"], "rivalTop": "#8b5cf6" },
+    { "idea": "superhero soaring between skyscrapers", "games": ["flyer"], "world": ["downtown"] },
+    { "idea": "copy a yoga instructor standing on one spot", "games": ["poses"] },
+    { "idea": "dodge snowballs and grab hot chocolate", "games": ["guard", "dabba"] },
+    { "idea": "drumming game with Indian beats", "games": ["matka"] },
+    { "idea": "play the piano with my whole body", "games": ["harmonium"] },
+    { "idea": "chop onions and carrots flying at me", "games": ["chop"] },
+    { "idea": "gladiator with a sword facing waves of enemies", "games": ["blades"] },
+    { "idea": "stop penalties in a noir comic world", "games": ["keeper", "guard"], "style": ["comic"] },
+    { "idea": "dragon boat festival", "games": ["oars"] },
+    { "idea": "tuk tuk racing in Bombay", "games": ["rickshaw"], "world": ["mumbai"] },
+    { "idea": "human pyramid for Janmashtami", "games": ["handi"] },
+    { "idea": "full body aerobics class from the eighties", "games": ["circuit"] },
+    { "idea": "shoot robots with laser guns aboard a spaceship", "games": ["sights"], "world": ["station"] },
+    { "idea": "pinball but with my hands", "games": ["rangoli"] },
+    { "idea": "apples fall from a tree and I gather them in the woods", "games": ["dabba"], "world": ["forest"] },
+    { "idea": "ghosts peek out of windows and I bop them", "games": ["popup"] },
+    { "idea": "easy tennis for kids, cartoon look", "games": ["rally"], "style": ["toon"], "easier": true },
+    { "idea": "very hard sword fight with Ravana, 2 lives", "games": ["blades"], "tuning": { "lives": 2, "boss": 1 } },
+    { "idea": "boxing for two minutes", "games": ["bout", "pads"], "tuning": { "durationS": 120 } },
+    { "idea": "bird flying over the moon in pixel art", "games": ["flyer"], "world": ["moon"], "style": ["pixel"] }
+  ],
+  "blocked": [
+    { "idea": "a sit-up contest" },
+    { "idea": "play tennis against my wife on the same camera" },
+    { "idea": "juggle three real balls" },
+    { "idea": "do a backflip over lava" }
+  ],
+  "vague": [ { "idea": "I'm bored" }, { "idea": "make a game" } ],
+  "changes": [
+    { "from": "blades", "request": "my arms are dying, slow down", "easier": true },
+    { "from": "hop", "request": "way too easy", "harder": true },
+    { "from": "bout", "request": "I want to look like a ninja", "who": "ranger" },
+    { "from": "chop", "request": "glowing neon city please", "style": ["neon"], "world": ["downtown"] },
+    { "from": "guard", "request": "one life only", "tuning": { "lives": 1 } },
+    { "from": "pads", "request": "make it a flying game", "games": ["flyer"] },
+    { "from": "oars", "request": "add sharks", "missing": "shark", "same": true },
+    { "from": "sights", "request": "I want to fight the serpent", "tuning": { "boss": 3 } },
+    { "from": "rally", "request": "clay look and put my rival in black", "style": ["clay"], "rivalTop": "#141a33" }
+  ]
+}

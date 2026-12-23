@@ -13,6 +13,10 @@ export async function loadPrompt(stage, versions = PROMPT_VERSIONS) {
   return template.replace("{{contract}}", contractText());
 }
 
+// The small model's prompts. Each one is filled in by provider-small.js.
+export const SMALL_PROMPT_VERSIONS = { game: "v1", look: "v1", change: "v1" };
+export const readPrompt = (name) => readFile(path.join(process.cwd(), "prompts", `${name}.${SMALL_PROMPT_VERSIONS[name]}.md`), "utf8");
+
 const text = { type: "string" };
 const oneOf = (items) => ({ type: "string", enum: items.map((item) => item.id) });
 const object = (properties) => ({
