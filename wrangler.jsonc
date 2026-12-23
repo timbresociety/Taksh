@@ -1,0 +1,9 @@
+// Cloudflare Pages settings for the `taksh` project. `wrangler pages deploy` reads them, so change them
+// here and not in the dashboard. The MODEL_KEY secret is set with `wrangler pages secret put`.
+{
+  "name": "taksh",
+  "pages_build_output_dir": "./dist-pages",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "ai": { "binding": "AI" }
+}

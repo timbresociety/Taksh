@@ -3,6 +3,7 @@
 // a real model reads intent, and every response is labelled source: "fixture" all the way to the UI.
 import { DEFAULT_HERO, DEFAULT_RIVAL, SPEC_VERSION, WORLDS } from "../spec/contract.js";
 import { TEMPLATES, templateInfo } from "../templates/index.js";
+import { retune, timeOrSpeed } from "./retune.js";
 
 export const FIXTURE_MODEL = "fixture-v2";
 
@@ -129,21 +130,6 @@ function fixtureSpec({ idea, clarification, brief: gameBrief }) {
   };
 }
 
-const STEP = 0.25; // a quarter of a field's range is enough for a player to feel
-const timeOrSpeed = (field) => /^(ms|s|m\/s)/.test(field.unit);
-
-// Moves each field toward the hard or easy end, as its own higherIsHarder says.
-function retune(spec, harder, fields) {
-  const tuning = { ...spec.tuning };
-  for (const [key, field] of fields) {
-    const toward = harder === field.higherIsHarder ? 1 : -1;
-    const moved = spec.tuning[key] + toward * STEP * (field.max - field.min);
-    const inRange = Math.min(field.max, Math.max(field.min, moved));
-    tuning[key] = field.whole ? Math.round(inRange) : Number(inRange.toFixed(3));
-  }
-  return tuning;
-}
-
 function readDifficulty(request, template) {
   const fields = Object.entries(template.tuning);
   const hardWords = /\b(hard|harder|tough\w*|fast|faster|quick\w*|less time)\b/i;
@@ -178,7 +164,7 @@ function fixtureRevision({ spec, request }) {
 
   const difficulty = readDifficulty(request, templateInfo(spec.template));
   if (difficulty) {
-    next.tuning = retune(spec, difficulty.harder, difficulty.fields);
+    next.tuning = retune(spec.tuning, difficulty.harder, difficulty.fields);
     notes.push(difficulty.harder ? "Made it harder." : "Made it easier.");
   }
 

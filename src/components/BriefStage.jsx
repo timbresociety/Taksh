@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { BODIES, CLOTH_COLOURS, HAIR, HAIR_COLOURS, SKIN_TONES, STYLES, WORLDS } from "@/lib/spec/contract";
 import { createStage } from "@/lib/stage/stage";
 import { templateInfo } from "@/lib/templates";
+import ChangeBox, { MissingNote } from "./ChangeBox";
 
+const SUGGESTIONS = ["Put it on the moon", "Make me a pirate", "Shorter and harder"];
 const HAIR_LABELS = { "simple-parted": "Parted", long: "Long", buns: "Buns", buzzed: "Buzzed", "buzzed-female": "Cropped", none: "None" };
 
 export function Controls({ spec }) {
@@ -104,7 +106,7 @@ function Swatches({ legend, colours, value, onChange }) {
   );
 }
 
-export default function BriefStage({ game, onChangeSkin, onPlay, onBack }) {
+export default function BriefStage({ game, revision, busy, error, onRevise, onChangeSkin, onPlay, onBack }) {
   const { spec } = game;
   const template = templateInfo(spec.template);
   const [who, setWho] = useState("hero");
@@ -122,6 +124,8 @@ export default function BriefStage({ game, onChangeSkin, onPlay, onBack }) {
       <section className="look__panel">
         <h1 data-testid="game-title">{spec.title}</h1>
         <p className="brief__objective">{spec.objective}</p>
+        <MissingNote missing={game.missing} />
+        {game.fromKeywords && <p className="missing-note">The AI is resting, so this game was picked from keywords in your idea.</p>}
         <div className="answers">
           <button type="button" className="button button--go" onClick={() => onPlay("camera")}>
             Play with camera
@@ -130,6 +134,8 @@ export default function BriefStage({ game, onChangeSkin, onPlay, onBack }) {
             Play with keyboard
           </button>
         </div>
+
+        <ChangeBox title="Want something different?" placeholder="Put it on the moon and make it harder" suggestions={SUGGESTIONS} revision={revision} busy={busy} error={error} onRevise={onRevise} />
 
         <Choices legend="World" items={WORLDS} value={skin.world} onChange={(world) => onChangeSkin({ world })} thumb={(id) => `/previews/world-${id}.webp`} />
         <Choices legend="Art style" items={STYLES} value={skin.style} onChange={(style) => onChangeSkin({ style })} thumb={(id) => `/previews/style-${id}.webp`} />
